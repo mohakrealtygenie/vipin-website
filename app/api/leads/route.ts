@@ -146,6 +146,8 @@ function validateServerLead(kind: LeadKind, body: LeadBody): FieldErrors {
       return validateLead("newsletter", body as Partial<LeadPayloadMap["newsletter"]>);
     case "interest":
       return validateLead("interest", body as Partial<LeadPayloadMap["interest"]>);
+    case "popup":
+      return validateLead("popup", body as Partial<LeadPayloadMap["popup"]>);
   }
 }
 
@@ -173,7 +175,7 @@ function mapLead(kind: LeadKind, body: LeadBody) {
     examDate = readText(body.examDate, MAX_EXAM_DATE);
   }
 
-  if (kind === "contact") {
+  if (kind === "contact" || kind === "popup") {
     name = readText(body.name, MAX_NAME);
     courseSlugs = readSlugList([body.courseSlug]);
     message = readText(body.message, MAX_MESSAGE);
@@ -217,7 +219,8 @@ function isLeadKind(value: unknown): value is LeadKind {
     value === "contact" ||
     value === "firms" ||
     value === "newsletter" ||
-    value === "interest"
+    value === "interest" ||
+    value === "popup"
   );
 }
 

@@ -19,7 +19,7 @@ export type OverlayGateOptions = {
 /** True when this overlay may be shown now: not suppressed, and no other overlay shown this session. */
 export const OVERLAY_ATTR = "data-vg-overlay"
 
-/** True while any lead overlay (including the app prompt) is on screen. */
+/** True while any lead overlay (including the enquiry pop-up) is on screen. */
 export function isAnyOverlayOpen(): boolean {
   return typeof document !== "undefined" && document.documentElement.hasAttribute(OVERLAY_ATTR)
 }

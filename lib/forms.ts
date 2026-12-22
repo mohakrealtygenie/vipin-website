@@ -17,7 +17,9 @@ export type LeadKind =
   | "contact"
   | "firms"
   | "newsletter"
-  | "interest";
+  | "interest"
+  /** The enquiry pop-up shown across the site. */
+  | "popup";
 
 type WithConsent = {
   /** Explicit boolean from the consent checkbox. Never undefined. */
@@ -55,6 +57,9 @@ export type ContactLead = WithConsent & {
   message?: string;
 };
 
+/** Same fields as the contact page; kept apart so the admin can see which leads came from the pop-up. */
+export type PopupLead = ContactLead;
+
 export type FirmsLead = WithConsent & {
   companyName: string;
   contactName: string;
@@ -85,6 +90,7 @@ export type LeadPayloadMap = {
   firms: FirmsLead;
   newsletter: NewsletterLead;
   interest: InterestLead;
+  popup: PopupLead;
 };
 
 export type SubmitResult = { ok: true };
@@ -131,6 +137,7 @@ export function validateLead<K extends LeadKind>(
       requireText("courseSlug", "the exam you are preparing for");
       break;
     case "contact":
+    case "popup":
       requireText("name", "your name");
       requireEmail();
       requireText("courseSlug", "the course you are asking about");

@@ -6,8 +6,8 @@ import { coachingPages } from "@/lib/data/coaching"
 import { getCourse } from "@/lib/data/courses"
 import { isEnabled } from "@/lib/feature-flags"
 
-import { AppSignupPrompt, type AppSignupPromptConfig } from "./app-signup-prompt"
 import { DiagnosticSlideIn } from "./diagnostic-slide-in"
+import { EnquiryPrompt, type EnquiryPromptConfig } from "./enquiry-prompt"
 import { ExitIntentModal } from "./exit-intent-modal"
 
 /** Routes where no lead overlay may show (PLAN §4): contact, legal, and pages that already are the form. */
@@ -15,24 +15,28 @@ const NO_OVERLAY = ["/contact", "/terms", "/privacy", "/refund-policy", "/master
 
 const COURSE_ROUTE = /^\/(securities|financial-planning)\/([^/]+)\/?$|^\/(insurance)\/(llqp)\/?$/
 
-// TODO(Builder B): replace with getFlags().appSignupPrompt once lib/feature-flags.ts exposes it (PLAN shape).
-// Shows after a minute on a page; once closed it stays away for an hour. Visitors can close it twice;
-// from the third showing it cannot be closed until they sign up or log in (which stops it for 30 days).
-const APP_PROMPT: AppSignupPromptConfig = {
+// Enquiry pop-up timing. Gentle on purpose: it never blocks the page and backs off each time it is closed.
+// - First shows after 1 min 45 s on the site (counted across pages, this visit).
+// - Closed once: away for 5 min. Twice: 30 min. Three times: rests for 7 days, then starts over.
+// - It never comes back on the page where it was closed; at the earliest on the next page.
+// - Sending an enquiry or clicking Log in stops it for 60 days.
+const ENQUIRY_PROMPT: EnquiryPromptConfig = {
   enabled: true,
-  delaySeconds: 60,
-  cooldownMinutes: 60,
-  maxDismissals: 2,
-  afterMaxDismissals: "block",
-  excludePaths: ["/contact", "/terms", "/privacy", "/refund-policy"],
+  firstDelaySeconds: 105,
+  cooldownMinutes: [5, 30],
+  maxDismissals: 3,
+  restDays: 7,
+  doneDays: 60,
+  // Pages that already are a form, and the legal pages.
+  excludePaths: ["/contact", "/masterclass", "/free-diagnostic", "/terms", "/privacy", "/refund-policy"],
 }
 
 /**
  * Single mount point (rendered once in app/layout.tsx).
- * - App sign-up prompt: priority overlay, own exclude list.
+ * - Enquiry pop-up: priority overlay, own exclude list.
  * - Diagnostic slide-in: course pages only (flag diagnosticSlideIn).
  * - Exit-intent modal: every route except NO_OVERLAY (flag exitIntentPopup).
- * Lead overlays share the one-overlay-per-session gate; the app prompt shuts them out once shown.
+ * Lead overlays share the one-overlay-per-session gate; the enquiry pop-up shuts them out once shown.
  */
 export function OverlayHost() {
   const pathname = usePathname()
@@ -43,7 +47,7 @@ export function OverlayHost() {
 
   return (
     <>
-      <AppSignupPrompt config={APP_PROMPT} />
+      <EnquiryPrompt config={ENQUIRY_PROMPT} courseSlug={course?.slug} />
       {/* Coaching pages (IFC, CIRE, LLQP) do not advertise the diagnostic that is not ready. */}
       {!blocked && course && !coachingPages[course.slug] && isEnabled("diagnosticSlideIn") && (
         <DiagnosticSlideIn key={course.slug} courseCode={course.code} />

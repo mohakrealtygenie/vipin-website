@@ -42,7 +42,7 @@ export type LeadFormProps<K extends LeadKind> = {
   successMessage?: string;
   onSuccess?: () => void;
   className?: string;
-  /** `contact` only: preselected "What are you looking for?" value. */
+  /** `contact` and `popup`: preselected "What are you looking for?" value. */
   defaultLookingFor?: string;
   /** `contact` only: told when the course changes. */
   onCourseChange?: (slug: string) => void;
@@ -79,6 +79,7 @@ const DEFAULT_LABELS: Record<LeadKind, string> = {
   firms: "Send request",
   newsletter: "Subscribe",
   interest: "Register interest",
+  popup: "Send enquiry",
 };
 
 const DEFAULT_SUCCESS: Record<LeadKind, { title: string; message: string }> = {
@@ -105,6 +106,10 @@ const DEFAULT_SUCCESS: Record<LeadKind, { title: string; message: string }> = {
   interest: {
     title: "Interest registered",
     message: "Thank you. We will email you when there is news.",
+  },
+  popup: {
+    title: "Enquiry sent",
+    message: "Thank you. I’ll review your details and get back to you by call, WhatsApp or email.",
   },
 };
 
@@ -155,6 +160,7 @@ function readPayload<K extends LeadKind>(
       };
       break;
     case "contact":
+    case "popup":
       payload = {
         ...base,
         name: str(fd, "name"),
@@ -221,12 +227,12 @@ export function LeadForm<K extends LeadKind>({
     const form = e.currentTarget;
     const fd = new FormData(form);
     const payload = readPayload(kind, fd, { courseSlug, sourcePath });
-    if (kind === "contact") {
+    if (kind === "contact" || kind === "popup") {
       const contact = payload as Partial<LeadPayloadMap["contact"]>;
       const looking = lookingForOptions.find((o) => o.value === str(fd, "lookingFor"))?.label;
       const context = [messageContext, looking].filter(Boolean).join(" · ");
       contact.message = [context && `[${context}]`, contact.message].filter(Boolean).join("\n");
-      contact.sourcePath = withCampaign(sourcePath ?? "/contact");
+      contact.sourcePath = withCampaign(sourcePath ?? (kind === "popup" ? window.location.pathname : "/contact"));
     }
     const found = validateLead(kind, payload);
     setErrors(found);
@@ -285,7 +291,7 @@ export function LeadForm<K extends LeadKind>({
       ref={formRef}
       onSubmit={handleSubmit}
       noValidate
-      className={cn("flex flex-col gap-6", kind === "firms" ? "max-w-2xl" : "max-w-120", className)}
+      className={cn("flex flex-col", kind === "popup" ? "gap-5" : "gap-6", kind === "firms" ? "max-w-2xl" : "max-w-120", className)}
     >
       {kind === "masterclass" && (
         <>
@@ -368,6 +374,33 @@ export function LeadForm<K extends LeadKind>({
         </>
       )}
 
+      {kind === "popup" && (
+        <>
+          <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
+            <TextField name="name" label="Full name" required autoComplete="name" error={errors.name} />
+            <TextField name="email" label="Email" type="email" required autoComplete="email" error={errors.email} />
+          </div>
+          <PhoneField name="phone" label="Phone" required error={errors.phone} />
+          <div className="grid gap-5 sm:grid-cols-2 sm:gap-4">
+            <SelectField
+              name="courseSlug"
+              label="Course"
+              required
+              options={contactCourseOptions}
+              defaultValue={courseSlug}
+              error={errors.courseSlug}
+            />
+            <SelectField
+              name="lookingFor"
+              label="Looking for"
+              options={lookingForOptions}
+              defaultValue={defaultLookingFor ?? "general"}
+            />
+          </div>
+          <TextAreaField name="message" label="Your question" rows={2} error={errors.message} />
+        </>
+      )}
+
       {kind === "firms" && (
         <>
           <TextField name="companyName" label="Company" required autoComplete="organization" error={errors.companyName} />
@@ -427,7 +460,7 @@ export function LeadForm<K extends LeadKind>({
       )}
 
       <ConsentCheckbox required={kind === "newsletter"} error={errors.caslConsent}>
-        {kind === "contact" ? "Email me exam tips and batch updates. Optional; unsubscribe at any time." : undefined}
+        {kind === "contact" || kind === "popup" ? "Email me exam tips and batch updates. Optional; unsubscribe at any time." : undefined}
       </ConsentCheckbox>
 
       <div aria-hidden="true" className="sr-only">
@@ -471,7 +504,7 @@ export function LeadForm<K extends LeadKind>({
         className={cn(
           kind === "newsletter" ? primaryButton : ctaButton,
           "w-full gap-2",
-          kind !== "contact" && "sm:w-auto sm:min-w-48",
+          kind !== "contact" && kind !== "popup" && "sm:w-auto sm:min-w-48",
         )}
       >
         {submitting ? (
