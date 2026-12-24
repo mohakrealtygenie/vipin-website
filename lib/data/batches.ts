@@ -18,7 +18,7 @@
  * - The top banner may feature a cohort only when published, status "open" and starting in the future;
  *   otherwise it uses the neutral all-batches message (see bannerCohort / GENERIC_BANNER).
  * - Unconfirmed cohorts collect interest only and never show a made-up date.
- * - Times are always shown in both PT and ET (ET = PT + 3 hours).
+ * - Times are always shown in both PT and EST (EST = PT + 2 hours, as Vipin asked).
  */
 
 import { appUrl } from "@/lib/app-links"
@@ -66,7 +66,7 @@ export type Cohort = {
   /** Default true. false hides the cohort everywhere. */
   published?: boolean
   deliveryFormat?: "group" | "private"
-  /** IANA zone, e.g. "America/Vancouver" (PT) or "America/Toronto" (ET). Defaults to siteConfig.timezone. */
+  /** IANA zone, e.g. "America/Vancouver" (PT) or "America/Toronto" (EST). Defaults to siteConfig.timezone. */
   timezone?: string
   daysOfWeek?: string[]
   /** 24h "HH:MM" in `timezone`. */
@@ -335,20 +335,23 @@ const shiftHours = (hhmm: string, hours: number) => {
   return `${String((h + hours + 24) % 24).padStart(2, "0")}:${String(m).padStart(2, "0")}`
 }
 
+/** Hours EST is shown ahead of PT. The client's rule: EST = PT + 2 hours (the LMS admin uses the same). */
+const EST_HOURS_AHEAD_OF_PT = 2
+
 /** Hours each zone is ahead of Pacific (Pacific = stored time - this). Unknown zones count as Pacific. */
 const HOURS_AHEAD_OF_PACIFIC: Record<string, number> = {
   "America/Vancouver": 0,
   "America/Los_Angeles": 0,
   "America/Edmonton": 1,
   "America/Winnipeg": 2,
-  "America/Toronto": 3,
-  "America/Montreal": 3,
+  "America/Toronto": EST_HOURS_AHEAD_OF_PT,
+  "America/Montreal": EST_HOURS_AHEAD_OF_PT,
   "America/Halifax": 4,
 }
 
 /**
- * Class days/time. With a real start time: "Sat & Sun · 9–11 am PT / 12–2 pm ET". The stored times are
- * converted to Pacific whatever the stored zone, and Eastern is always Pacific + 3 hours.
+ * Class days/time. With a real start time: "Sat & Sun · 9–11 am PT / 11 am–1 pm EST". The stored times are
+ * converted to Pacific whatever the stored zone, and EST is always Pacific + 2 hours.
  * Without a start time it is the cohort's own text.
  */
 export function cohortTimingLabel(c: Cohort): string {
@@ -356,10 +359,10 @@ export function cohortTimingLabel(c: Cohort): string {
   const ahead = HOURS_AHEAD_OF_PACIFIC[tzOf(c)] ?? 0
   const pacificStart = shiftHours(c.startTime, -ahead)
   const pacificEnd = c.endTime ? shiftHours(c.endTime, -ahead) : undefined
-  const easternStart = shiftHours(pacificStart, 3)
-  const easternEnd = pacificEnd ? shiftHours(pacificEnd, 3) : undefined
+  const easternStart = shiftHours(pacificStart, EST_HOURS_AHEAD_OF_PT)
+  const easternEnd = pacificEnd ? shiftHours(pacificEnd, EST_HOURS_AHEAD_OF_PT) : undefined
   const days = c.timing.split("·")[0].trim()
-  return `${days} · ${timeRange(pacificStart, pacificEnd)} PT / ${timeRange(easternStart, easternEnd)} ET`
+  return `${days} · ${timeRange(pacificStart, pacificEnd)} PT / ${timeRange(easternStart, easternEnd)} EST`
 }
 
 /** "one-hour", "two-hour", "1.5-hour", "3-hour". */
